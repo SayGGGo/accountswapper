@@ -12,8 +12,25 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
+        using var instance = new Mutex(true, @"Local\AccountSwapper.SingleInstance", out bool firstInstance);
+        using var activation = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\AccountSwapper.Activate");
+        if (!firstInstance) { activation.Set(); return; }
         ApplicationConfiguration.Initialize();
-        Application.Run(new MainWindow());
+        using var window = new MainWindow();
+        using var stop = new CancellationTokenSource();
+        int pendingActivation = 0;
+        var listener = Task.Run(() =>
+        {
+            WaitHandle[] handles = { activation, stop.Token.WaitHandle };
+            while (WaitHandle.WaitAny(handles) == 0)
+            {
+                try { if (window.IsHandleCreated && !window.IsDisposed) window.BeginInvoke(window.ActivateExisting); else Interlocked.Exchange(ref pendingActivation, 1); }
+                catch (InvalidOperationException) { }
+            }
+        });
+        window.Shown += (_, _) => { if (Interlocked.Exchange(ref pendingActivation, 0) != 0) window.ActivateExisting(); };
+        try { Application.Run(window); }
+        finally { stop.Cancel(); listener.GetAwaiter().GetResult(); }
     }
 }
 
@@ -44,7 +61,7 @@ internal sealed class MainWindow : Form
         BackColor = Color.Black;
         Controls.Add(web);
         Shown += InitializeAsync;
-        Shown += (_, _) => EnsureStartMenuShortcut();
+        Shown += (_, _) => BeginInvoke(EnsureStartMenuShortcut);
         Resize += (_, _) =>
         {
             UpdateWindowRegion();
@@ -54,6 +71,17 @@ internal sealed class MainWindow : Form
         refreshTimer.Tick += async (_, _) => await RefreshAllAccountsAsync();
         FormClosed += (_, _) => refreshTimer.Dispose();
     }
+
+    public void ActivateExisting()
+    {
+        if (IsDisposed) return;
+        if (WindowState == FormWindowState.Minimized) WindowState = expanded ? FormWindowState.Maximized : FormWindowState.Normal;
+        Show(); Activate();
+        SetForegroundWindow(Handle);
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr handle);
 
     private void EnsureStartMenuShortcut()
     {
