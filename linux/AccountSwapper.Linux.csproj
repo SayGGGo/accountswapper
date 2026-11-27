@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>AccountSwapper</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../CodexCliSwitcher.cs" Link="CodexCliSwitcher.cs" />
+    <Compile Include="../AuthAutomation.cs" Link="AuthAutomation.cs" />
+    <Compile Include="../CodexServer.cs" Link="CodexServer.cs" />
+    <Compile Include="../AccountTransfer.cs" Link="AccountTransfer.cs" />
+    <EmbeddedResource Include="../arch/account-swapper.png" LogicalName="AccountSwapper.icon.png" />
+    <EmbeddedResource Include="../index.html" LogicalName="AccountSwapper.index.html" />
+  </ItemGroup>
+</Project>
