@@ -36,7 +36,8 @@ internal static class Program
 
 internal sealed class MainWindow : Form
 {
-    private readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Black };
+    private WebView2 web = null!;
+    private readonly Label startupLabel = new() { Dock = DockStyle.Fill, Text = "Account Swapper", TextAlign = ContentAlignment.MiddleCenter, ForeColor = Color.FromArgb(220, 220, 220), BackColor = Color.Black, Font = new Font("Segoe UI", 15, FontStyle.Regular) };
     private string? pendingAccountDirectory;
     private bool loginInProgress;
     private LoginWindow? activeLoginWindow;
@@ -59,13 +60,13 @@ internal sealed class MainWindow : Form
         MinimumSize = new Size(450, 580);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.Black;
-        Controls.Add(web);
-        Shown += InitializeAsync;
+        Controls.Add(startupLabel);
+        Shown += (_, _) => { Update(); BeginInvoke(() => InitializeAsync(null, EventArgs.Empty)); };
         Shown += (_, _) => BeginInvoke(EnsureStartMenuShortcut);
         Resize += (_, _) =>
         {
             UpdateWindowRegion();
-            if (web.CoreWebView2 != null) SendToPage(new { type = "window-state", maximized = expanded });
+            if (web?.CoreWebView2 != null) SendToPage(new { type = "window-state", maximized = expanded });
         };
         Shown += (_, _) => UpdateWindowRegion();
         refreshTimer.Tick += async (_, _) => await RefreshAllAccountsAsync();
@@ -116,7 +117,7 @@ internal sealed class MainWindow : Form
             expanded = !expanded;
             WindowState = expanded ? FormWindowState.Maximized : FormWindowState.Normal;
             UpdateWindowRegion();
-            if (web.CoreWebView2 != null) SendToPage(new { type = "window-state", maximized = expanded });
+            if (web?.CoreWebView2 != null) SendToPage(new { type = "window-state", maximized = expanded });
         }
         finally { resizingAnimation = false; }
         return Task.CompletedTask;
@@ -190,6 +191,8 @@ internal sealed class MainWindow : Form
     {
         try
         {
+            web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Black, Visible = false };
+            Controls.Add(web);
             var environment = await CoreWebView2Environment.CreateAsync(userDataFolder: Path.Combine(profileRoot, "interface"));
             await web.EnsureCoreWebView2Async(environment);
             web.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
@@ -246,6 +249,9 @@ internal sealed class MainWindow : Form
             };
             web.CoreWebView2.NavigationCompleted += (_, _) =>
             {
+                web.Visible = true;
+                web.BringToFront();
+                startupLabel.Visible = false;
                 string accountsRoot = Path.Combine(profileRoot, "accounts");
                 var accounts = new List<object>();
                 if (Directory.Exists(accountsRoot))
