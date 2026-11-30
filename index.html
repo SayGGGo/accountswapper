@@ -364,12 +364,25 @@
     }
     document.getElementById('add-account').addEventListener('click', () => showScreen(home, addScreen));
     document.getElementById('back').addEventListener('click', () => showScreen(addScreen, home, true));
+    function parseAccountFields(text) {
+      const line = text.replace(/^\uFEFF/, '').trim();
+      for (const separator of ['-—', '|']) {
+        const first = line.indexOf(separator);
+        const last = line.lastIndexOf(separator);
+        if (first <= 0 || last <= first) continue;
+        const email = line.slice(0, first).trim();
+        const password = line.slice(first + separator.length, last).trim();
+        const secret = line.slice(last + separator.length).trim();
+        if (email && password && secret && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { email, password, secret };
+      }
+      return null;
+    }
     function fillAccountFields(text) {
-      const parts = text.trim().split('|').map(value => value.trim());
-      if (parts.length !== 3 || parts.some(value => !value)) return false;
-      document.getElementById('login').value = parts[0];
-      document.getElementById('password').value = parts[1];
-      document.getElementById('two-factor').value = parts[2];
+      const fields = parseAccountFields(text);
+      if (!fields) return false;
+      document.getElementById('login').value = fields.email;
+      document.getElementById('password').value = fields.password;
+      document.getElementById('two-factor').value = fields.secret;
       ['login', 'password', 'two-factor'].forEach(id => document.getElementById(id).removeAttribute('aria-invalid'));
       document.getElementById('message').textContent = '';
       return true;
@@ -902,12 +915,10 @@
     fileInput.addEventListener('change', async () => {
       if (!fileInput.files.length) return;
       try {
-        const parts = (await fileInput.files[0].text()).trim().split('|').map(value => value.trim());
-        if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) throw new Error();
-        fillAccountFields(parts.join(' | '));
+        if (!fillAccountFields(await fileInput.files[0].text())) throw new Error();
         message.textContent = 'Данные из файла загружены в форму.';
       } catch {
-        showError('Используйте формат email | пароль | ключ 2FA.');
+        showError('Используйте формат email | пароль | ключ 2FA или email-—пароль-—ключ 2FA.');
       }
       fileInput.value = '';
     });
